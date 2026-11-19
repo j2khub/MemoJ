@@ -5,6 +5,11 @@
 ## 한 줄 요약
 윈도우 위젯형 메모지(포스트잇). **WPF / .NET 8 (C#) · Windows 전용**, 저장은 로컬 `.md`(YAML frontmatter + 본문). **v1.1.0(11/19: 디자인 정리·마크다운 보기 모드·관리 창 개편)**. v1.0.0 기능 완료 + **메모리 최적화 완료(439MB→57MB, 근본원인 = GPU 렌더 버퍼 → SoftwareOnly)**. 경량/단독 두 배포본 + 자동실행 경량 전환.
 
+## 저장소
+- GitHub **j2khub/MemoJ (Private)**, 브랜치 `main` — https://github.com/j2khub/MemoJ (11/19 첫 업로드)
+- 커밋 작성자는 저장소 로컬 설정(`j2khub` + noreply). 메모 데이터·빌드 산출물·로그·임시파일은 `.gitignore`로 제외
+- 문서에 회사명이 든 절대 경로를 쓰지 말 것(`%USERPROFILE%`로 표기). push는 터미널 탭에서(도구 셸은 GCM 대화형 인증 불가, 자격 증명은 GCM에 저장됨)
+
 ## 빌드 / 실행
 - .NET 8 SDK 필요. `dotnet`이 PATH에 없으면 절대경로: `"C:\Program Files\dotnet\dotnet.exe"`
 - **빌드(Debug)**: `& "$env:ProgramFiles\dotnet\dotnet.exe" build "%USERPROFILE%\Desktop\Jacob\LLM_PJT\MemoJ\src\MemoJ\MemoJ.csproj" -c Debug`

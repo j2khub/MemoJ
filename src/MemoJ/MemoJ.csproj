@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>MemoJ</AssemblyName>
+    <RootNamespace>MemoJ</RootNamespace>
+    <Version>1.1.0</Version>
+    <Product>MemoJ</Product>
+    <Authors>Jacob</Authors>
+    <Company>Jacob</Company>
+    <Copyright>© 2026 Jacob</Copyright>
+    <Description>윈도우 위젯형 메모지 (포스트잇)</Description>
+    <ApplicationIcon>Assets\MemoJ.ico</ApplicationIcon>
+    <!-- 진입점: 크래시 가드 모드(guard 인자) 분기를 위해 WPF 생성 App.Main 대신 Program.Main 사용 -->
+    <StartupObject>MemoJ.Program</StartupObject>
+    <!-- WFAC010: WPF 주(主) 앱이라 DPI 인식은 app.manifest의 PerMonitorV2로 처리(멀티모니터 위치 계산이 이에 의존).
+         WinForms용 SetHighDpiMode/ApplicationHighDpiMode로 바꾸면 WPF DPI 동작이 달라질 수 있어 경고만 억제. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+  </PropertyGroup>
+
+  <!-- 릴리스 배포: 단일 exe + self-contained(.NET 런타임 미설치 PC에서도 실행) + 압축.
+       트리밍(PublishTrimmed)은 WPF의 리플렉션 기반 로딩이 깨질 수 있어 사용하지 않음.
+       빌드/배포: dotnet publish src\MemoJ\MemoJ.csproj -c Release
+       산출물:    bin\Release\net8.0-windows\win-x64\publish\MemoJ.exe (단일 파일·포터블) -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- WinForms(트레이)와 WPF 동시 사용 시 생기는 전역 using 충돌 제거.
+       WinForms는 별칭(WinForms.*)으로, 아이콘은 전체경로(System.Drawing.*)로만 쓴다. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <!-- 개발(Debug)에서는 프로젝트 루트\data에 메모 저장(빌드 산출물 밖이라 dotnet clean에도 안전).
+       릴리스/단일 exe 배포 시에는 이 메타데이터가 없어 exe 옆 data를 사용(포터블). -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <AssemblyMetadata Include="DevDataDir" Value="$(MSBuildProjectDirectory)\..\..\data" />
+  </ItemGroup>
+
+  <!-- 트레이 아이콘 런타임 로드용 리소스 -->
+  <ItemGroup>
+    <Resource Include="Assets\MemoJ.ico" />
+  </ItemGroup>
+
+</Project>

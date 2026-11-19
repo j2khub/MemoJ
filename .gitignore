@@ -1,0 +1,32 @@
+# MemoJ — 저장소에 올리지 않는 것
+
+# 메모 데이터·설정·로그(개인 메모 내용 포함)
+data/
+*.log
+error.log*
+
+# 빌드 산출물
+bin/
+obj/
+dist/
+dist.zip
+*.zip
+publish/
+
+# 편집 도구 임시 파일
+*.tmp
+*.tmp.*
+
+# IDE / OS
+.vs/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+desktop.ini
+
+# 비밀값(혹시 생길 경우 대비)
+.env
+.env.*
+*.pfx
+*.snk

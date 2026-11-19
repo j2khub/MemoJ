@@ -1,0 +1,202 @@
+<Window x:Class="MemoJ.Views.StickyNoteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MemoJ"
+        Width="260" Height="240"
+        MinWidth="255" MinHeight="120"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <!-- v1.1: Windows 11 기본 아이콘 글꼴(Segoe Fluent Icons, Win10은 MDL2로 폴백) — 추가 리소스·메모리 없음 -->
+        <Style x:Key="IconButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#7A7A7A"/>
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#26000000"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 슬림 스크롤(ScrollBar 폭 직접 지정) -->
+        <Style x:Key="SlimScroll" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ScrollContentPresenter Grid.Column="0" Margin="{TemplateBinding Padding}"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Orientation="Vertical" Width="6" MinWidth="0"
+                                       Minimum="0" Maximum="{TemplateBinding ScrollableHeight}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Value="{Binding VerticalOffset, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 메모 본문 TextBox(슬림 스크롤 적용) -->
+        <Style x:Key="MemoEditor" TargetType="TextBox">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False"
+                                      Style="{StaticResource SlimScroll}"
+                                      VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
+                                      HorizontalScrollBarVisibility="Hidden"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 리사이즈 그립: 평소 숨김, 메모 위에 마우스가 있을 때만 표시 -->
+        <Style x:Key="HoverGrip" TargetType="Thumb">
+            <Setter Property="Opacity" Value="0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Opacity" Value="1"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <!-- 그림자 완전 제거(2026-06-18): 투명창에서 DropShadowEffect(+BitmapCache)가 창당 수십 MB의
+         소프트웨어 블러 버퍼를 점유해 메모리를 크게 키웠다(메모 5개에 ~300MB·창당 61MB).
+         포스트잇에 그림자는 시각적 이득이 작아 제거하고 둥근 모서리만 유지.
+         외곽 여백(그림자 공간)도 0 → 코드 MarginL/T/R/B=0과 일치. -->
+    <Grid>
+        <!-- 카드(색·내용) -->
+        <!-- v1.1: 모서리 12→8, 카드색보다 한 톤 진한 1px 테두리(코드에서 색 지정). 단색 선이라 메모리 영향 없음 -->
+        <Border x:Name="Root" CornerRadius="8" Background="#FFF6A5">
+            <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- 헤더(드래그 + 더블클릭 축소). 타이틀 영역(띠 + 첫 줄)은 기존 그대로 유지 -->
+            <Grid x:Name="Header" Grid.Row="0" Height="34" Background="Transparent"
+                  MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <Border x:Name="HeaderBg" Background="#14000000" CornerRadius="8,8,0,0"/>
+                <!-- v1.1 컬러 바: 헤더 왼쪽 4px, 메모색을 진하게 한 색(코드에서 지정). 둥근 모서리를 따라 잘리도록 Clip은 코드에서 -->
+                <Border x:Name="ColorBar" Width="5" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                <TextBlock x:Name="HeaderPreview"
+                           VerticalAlignment="Center" Margin="14,0,118,0"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                           FontSize="13" Foreground="#444444"
+                           FontFamily="Segoe UI Variable Text, Segoe UI, Malgun Gothic"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" Margin="0,0,5,0">
+                    <Button Content="&#xE710;" Click="Add_Click" ToolTip="새 메모" Style="{StaticResource IconButton}"/>
+                    <Button x:Name="TopBtn" Content="&#xE718;" FontSize="13"
+                            Click="TopMost_Click" ToolTip="항상 위" Style="{StaticResource IconButton}"/>
+                    <Button Content="&#xE712;" Click="Menu_Click" ToolTip="메뉴" Style="{StaticResource IconButton}"/>
+                    <Button Content="&#xE711;" FontSize="11" Click="Close_Click" ToolTip="숨기기" Style="{StaticResource IconButton}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- 본문 영역(텍스트 / 체크리스트). 축소 시 통째로 숨김 -->
+            <Grid x:Name="BodyArea" Grid.Row="1">
+                <TextBox x:Name="Body" Style="{StaticResource MemoEditor}"
+                         Margin="12,6,3,14" Padding="2,0,7,0"
+                         BorderThickness="0" Background="Transparent"
+                         AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         FontSize="14" Foreground="#222222"
+                         FontFamily="Segoe UI Variable Text, Segoe UI, Malgun Gothic"
+                         TextChanged="Body_TextChanged"
+                         PreviewKeyDown="Body_PreviewKeyDown"/>
+
+                <!-- v1.1 마크다운 보기 모드: 편집 중이 아닐 때 서식을 입혀 보여 줌(읽기 전용 TextBlock).
+                     클릭하면 편집기로 전환. 편집기와 같은 여백·글꼴로 맞춰 전환 시 글자가 튀지 않게 함 -->
+                <ScrollViewer x:Name="ViewHost" Style="{StaticResource SlimScroll}" Visibility="Collapsed"
+                              Margin="12,6,3,14" Padding="4,0,7,0" VerticalScrollBarVisibility="Auto"
+                              Background="Transparent" Cursor="IBeam"
+                              PreviewMouseLeftButtonUp="View_MouseUp" PreviewMouseWheel="View_MouseWheel">
+                    <TextBlock x:Name="View" TextWrapping="Wrap" FontSize="14" Foreground="#222222"
+                               FontFamily="Segoe UI Variable Text, Segoe UI, Malgun Gothic"/>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="CheckHost" Style="{StaticResource SlimScroll}" Visibility="Collapsed"
+                              Margin="8,4,3,12" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="CheckList"/>
+                </ScrollViewer>
+
+                <!-- v1.1 하단 정보 칩: 알림 설정됨(종 아이콘, 시각은 표시 안 함) · 체크 진행(완료/전체). 정보가 있을 때만 표시 -->
+                <StackPanel x:Name="Chips" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Margin="12,0,0,5" IsHitTestVisible="False" Visibility="Collapsed">
+                    <Border x:Name="ReminderChip" Background="#14000000" CornerRadius="8" Padding="6,1" Margin="0,0,4,0" Visibility="Collapsed">
+                        <TextBlock x:Name="ReminderChipText" Text="&#xEA8F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10.5"
+                                   VerticalAlignment="Center" Foreground="#555555" Margin="0,2,0,1"/>
+                    </Border>
+                    <Border x:Name="ProgressChip" Background="#14000000" CornerRadius="8" Padding="6,0" Visibility="Collapsed">
+                        <TextBlock x:Name="ProgressChipText" FontSize="11" Foreground="#555555"
+                                   FontFamily="Segoe UI Variable Text, Segoe UI, Malgun Gothic"/>
+                    </Border>
+                </StackPanel>
+
+                <Thumb x:Name="ResizeGrip" Style="{StaticResource HoverGrip}"
+                       Width="18" Height="18"
+                       HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                       Margin="0,0,2,2" Cursor="SizeNWSE"
+                       DragDelta="ResizeGrip_DragDelta">
+                    <Thumb.Template>
+                        <ControlTemplate TargetType="Thumb">
+                            <Border Background="Transparent">
+                                <Path Stroke="#55000000" StrokeThickness="1.4"
+                                      Data="M 4,17 L 17,4 M 9,17 L 17,9 M 14,17 L 17,14"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Thumb.Template>
+                </Thumb>
+
+                <!-- 좌하단 리사이즈 그립 -->
+                <Thumb x:Name="ResizeGripLeft" Style="{StaticResource HoverGrip}"
+                       Width="18" Height="18"
+                       HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                       Margin="2,0,0,2" Cursor="SizeNESW"
+                       DragDelta="ResizeGripLeft_DragDelta">
+                    <Thumb.Template>
+                        <ControlTemplate TargetType="Thumb">
+                            <Border Background="Transparent">
+                                <Path Stroke="#55000000" StrokeThickness="1.4"
+                                      Data="M 14,17 L 1,4 M 9,17 L 1,9 M 4,17 L 1,14"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Thumb.Template>
+                </Thumb>
+            </Grid>
+        </Grid>
+        </Border>
+        <!-- 테두리는 레이아웃 밖 오버레이로 그림 → 축소 높이(34)·여백 계산이 바뀌지 않음 -->
+        <Border x:Name="Outline" CornerRadius="8" BorderThickness="1" BorderBrush="#22000000" IsHitTestVisible="False"/>
+    </Grid>
+</Window>

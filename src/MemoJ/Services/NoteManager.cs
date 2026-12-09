@@ -18,6 +18,11 @@ public class NoteManager
         _store = store;
         _settings = settings;
         LastColor = settings.Current.DefaultColor;
+        // 화면 배율 변경 → 열린 메모 창(숨김 포함) 크기를 새 배율에 맞춤
+        MemoJ.Views.UiScale.Changed += (o, n) =>
+        {
+            foreach (var w in _open.Values.ToList()) w.ApplyScaleChange(o, n);
+        };
     }
 
     public NoteStore Store => _store;

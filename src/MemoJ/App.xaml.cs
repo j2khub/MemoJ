@@ -62,6 +62,7 @@ public partial class App : Application
         Settings = new SettingsStore();
         Settings.Load();
         MemoJ.Views.ManagerTheme.ApplyMenu(Resources);   // 메모 ⋯ 메뉴 라이트/다크
+        MemoJ.Views.UiScale.Apply(Settings.Current.UiScale);   // 앱 전용 화면 배율(첫 창 생성 전)
 
         // 자동 실행이 켜져 있으면 현재 exe 경로로 Run 값 + '사용' 승인 레코드를 재동기화(자가 복구):
         // 앱 폴더 이동·Debug↔Release 전환·승인 레코드 누락 시에도 자동 복원(작업관리자 '사용 안 함'은 존중).

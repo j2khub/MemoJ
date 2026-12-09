@@ -19,6 +19,7 @@ public partial class StickyNoteWindow : Window
     private readonly DispatcherTimer _retryTimer;
     private bool _loading;
     private bool _silentClose;
+    // 확장 크기는 '100% 기준(논리) 크기' — 실제 창 크기 = 논리 크기 × UiScale.Value. 저장(W/H)도 논리 크기로 한다
     private double _expandedHeight = 240;
     private double _expandedWidth = 260;
     private bool _darkBg;
@@ -28,6 +29,9 @@ public partial class StickyNoteWindow : Window
     // 축소 시 헤더(XAML Header Height=34)만 노출 — 그림자 제거로 외곽 여백 0이라 헤더 높이와 동일.
     // (이전 54는 그림자 여백 상4+하16=20을 포함한 값이었음)
     private const double CollapsedHeight = 34;
+    // 최소 크기(100% 기준). XAML MinWidth/MinHeight와 같은 값 — 실제 적용은 배율을 곱해 코드에서
+    private const double BaseMinWidth = 255, BaseMinHeight = 120;
+    private static double S => UiScale.Value;   // 앱 전용 화면 배율
     // 그림자 제거(2026-06-18)로 외곽 여백 0 — Window 경계 = 카드 경계(스냅/겹침 계산 기준)
     private const double MarginL = 0, MarginT = 0, MarginR = 0, MarginB = 0;
 
@@ -80,8 +84,10 @@ public partial class StickyNoteWindow : Window
 
         _expandedHeight = _note.H > 120 ? _note.H : 240;
         _expandedWidth = _note.W > 0 ? _note.W : 260;
-        Width = _expandedWidth;
-        Height = _expandedHeight;
+        MinWidth = BaseMinWidth * S;
+        MinHeight = BaseMinHeight * S;
+        Width = _expandedWidth * S;
+        Height = _expandedHeight * S;
 
         // 현재 모니터 구성에 저장된 위치가 있으면 우선 사용(A안: 마지막에 이 구성에서 둔 자리)
         double sx = _note.X, sy = _note.Y;
@@ -475,8 +481,8 @@ public partial class StickyNoteWindow : Window
         // (구버전은 축소 시 '확장 기준 Left'를 저장해 screenpos(raw Left)와 어긋났고, 이게 축소 메모 재시작 드리프트의 원인)
         _note.X = Left;
         _note.Y = Top;
-        _note.W = _note.Collapsed ? _expandedWidth : Width;
-        _note.H = _note.Collapsed ? _expandedHeight : Height;
+        _note.W = _note.Collapsed ? _expandedWidth : Logical(Width);
+        _note.H = _note.Collapsed ? _expandedHeight : Logical(Height);
         _note.AlwaysOnTop = Topmost;
         _note.Opacity = Opacity;
         RememberPositionForCurrentDisplay();   // 현재 모니터 구성에서의 위치 기억(A안)
@@ -507,19 +513,56 @@ public partial class StickyNoteWindow : Window
 
     private void ToggleCollapse() => SetCollapsed(!_note.Collapsed, save: true);
 
+    /// <summary>실제 창 크기 → 100% 기준 크기(저장용). 소수 1자리로 반올림해 배율 왕복 오차가 파일에 쌓이지 않게 한다.</summary>
+    private static double Logical(double actual) => Math.Round(actual / S, 1);
+
+    /// <summary>
+    /// 화면 배율이 바뀌었을 때(설정에서 변경) 창 크기를 새 배율에 맞춘다. 내용은 공유 변환이 이미 바꿨다.
+    /// 확장 메모 = 왼쪽 위 고정, 축소 메모 = 오른쪽 가장자리 고정(축소·확장 동작과 같은 기준). 저장 크기(100% 기준)는 그대로.
+    /// </summary>
+    public void ApplyScaleChange(double oldScale, double newScale)
+    {
+        bool wasLoading = _loading;
+        _loading = true;   // 크기 변경 중 자동 저장·확장크기 갱신 억제
+        try
+        {
+            MinHeight = 0;
+            if (_note.Collapsed)
+            {
+                double right = Left + Width;
+                MinWidth = BaseMinWidth * newScale;
+                Width = MinWidth;
+                Height = CollapsedHeight * newScale;
+                Left = right - Width;
+            }
+            else
+            {
+                double lw = Width / oldScale, lh = Height / oldScale;   // 현재 크기를 100% 기준으로
+                MinWidth = BaseMinWidth * newScale;
+                Width = lw * newScale;
+                Height = lh * newScale;
+                MinHeight = BaseMinHeight * newScale;
+                _expandedWidth = Math.Round(lw, 1);
+                _expandedHeight = Math.Round(lh, 1);
+            }
+        }
+        finally { _loading = wasLoading; }
+        ScheduleSave();   // 위치(축소 메모의 Left)가 바뀔 수 있어 저장
+    }
+
     private void SetCollapsed(bool collapsed, bool save)
     {
         _note.Collapsed = collapsed;
 
         if (collapsed)
         {
-            if (!_loading) { _expandedHeight = Height; _expandedWidth = Width; }
+            if (!_loading) { _expandedHeight = Logical(Height); _expandedWidth = Logical(Width); }
             HeaderBg.CornerRadius = new CornerRadius(8);    // 축소: 헤더 박스 네 모서리 모두 둥글게(카드 모양)
             HeaderBg.Visibility = Visibility.Collapsed;      // 헤더 오버레이 숨김 → Root가 헤더합성색을 직접 칠해 하단 1px 경계 제거
             Root.Background = new SolidColorBrush(HeaderBlend(_cardColor));
             BodyArea.Visibility = Visibility.Collapsed;
             MinHeight = 0;
-            Height = CollapsedHeight;
+            Height = CollapsedHeight * S;
             if (_loading)
             {
                 // 복원(초기 로드) 시: Left는 이미 저장된 '축소 위치'(screenpos/X)로 세팅돼 있고,
@@ -542,10 +585,10 @@ public partial class StickyNoteWindow : Window
             HeaderBg.Visibility = Visibility.Visible;                  // 확장: 헤더 오버레이 복원, Root는 본래 카드색
             Root.Background = new SolidColorBrush(_cardColor);
             BodyArea.Visibility = Visibility.Visible;
-            MinHeight = 120;
-            Height = _expandedHeight > 120 ? _expandedHeight : 240;
+            MinHeight = BaseMinHeight * S;
+            Height = (_expandedHeight > 120 ? _expandedHeight : 240) * S;
             double right = Left + Width;   // 우측 가장자리 고정
-            Width = _expandedWidth > 0 ? _expandedWidth : 260;   // 원래 폭 복원
+            Width = (_expandedWidth > 0 ? _expandedWidth : 260) * S;   // 원래 폭 복원
             Left = right - Width;          // 오른쪽 기준으로 확장(왼쪽으로 늘어남)
             if (!_loading) FocusEditor();
         }
@@ -909,8 +952,9 @@ public partial class StickyNoteWindow : Window
 
     private void ResizeGrip_DragDelta(object sender, DragDeltaEventArgs e)
     {
-        var newW = Width + e.HorizontalChange;
-        var newH = Height + e.VerticalChange;
+        // Thumb 이동량은 배율 적용 전(내용 좌표) 값 → 창 좌표로 환산
+        var newW = Width + e.HorizontalChange * S;
+        var newH = Height + e.VerticalChange * S;
         if (newW >= MinWidth) Width = newW;
         if (newH >= MinHeight) Height = newH;
     }
@@ -918,11 +962,12 @@ public partial class StickyNoteWindow : Window
     private void ResizeGripLeft_DragDelta(object sender, DragDeltaEventArgs e)
     {
         // 왼쪽 가장자리를 끌어 폭 조절(왼쪽으로 끌면 넓어짐): Left 이동 + Width 반대
-        var newW = Width - e.HorizontalChange;
-        var newH = Height + e.VerticalChange;
+        double dx = e.HorizontalChange * S;   // 내용 좌표 → 창 좌표
+        var newW = Width - dx;
+        var newH = Height + e.VerticalChange * S;
         if (newW >= MinWidth)
         {
-            Left += e.HorizontalChange;
+            Left += dx;
             Width = newW;
         }
         if (newH >= MinHeight) Height = newH;
@@ -947,8 +992,8 @@ public partial class StickyNoteWindow : Window
         // (구버전은 축소 시 '확장 기준 Left'를 저장해 screenpos(raw Left)와 어긋났고, 이게 축소 메모 재시작 드리프트의 원인)
         _note.X = Left;
         _note.Y = Top;
-        _note.W = _note.Collapsed ? _expandedWidth : Width;
-        _note.H = _note.Collapsed ? _expandedHeight : Height;
+        _note.W = _note.Collapsed ? _expandedWidth : Logical(Width);
+        _note.H = _note.Collapsed ? _expandedHeight : Logical(Height);
         _note.AlwaysOnTop = Topmost;
         _note.Opacity = Opacity;
         _mgr.Store.Save(_note);   // 휴지통 메모는 빈 여부와 무관하게 기록
@@ -1232,7 +1277,7 @@ public partial class StickyNoteWindow : Window
     private void NudgeOnScreenIfHeaderHidden()
     {
         var (waL, waT, waR, waB) = CurrentMonitorWorkArea();
-        const double headerH = 34, minGrab = 24;   // 헤더가 가로 24px 이상 보이면 '잡을 수 있음'으로 간주
+        double headerH = CollapsedHeight * S; const double minGrab = 24;   // 헤더가 가로 24px 이상 보이면 '잡을 수 있음'으로 간주
         double ix = Math.Min(Left + Width, waR) - Math.Max(Left, waL);   // 헤더 가로 겹침 폭
         double iy = Math.Min(Top + headerH, waB) - Math.Max(Top, waT);   // 헤더 세로 겹침 폭
         if (ix >= minGrab && iy >= 10) return;                            // 충분히 보임 → 건드리지 않음(고정)
@@ -1301,14 +1346,17 @@ public partial class StickyNoteWindow : Window
         }
     }
 
-    private (double left, double top, double right, double bottom) CurrentMonitorWorkArea()
+    private (double left, double top, double right, double bottom) CurrentMonitorWorkArea() => WorkAreaOf(this);
+
+    /// <summary>창이 놓인 모니터의 작업 영역(WPF 단위). 관리 창의 화면 배율 맞춤에서도 쓴다.</summary>
+    internal static (double left, double top, double right, double bottom) WorkAreaOf(Window win)
     {
         try
         {
-            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).EnsureHandle();
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle();
             var screen = System.Windows.Forms.Screen.FromHandle(hwnd);
             var wa = screen.WorkingArea;
-            var src = PresentationSource.FromVisual(this);
+            var src = PresentationSource.FromVisual(win);
             if (src?.CompositionTarget != null)
             {
                 var m = src.CompositionTarget.TransformFromDevice;

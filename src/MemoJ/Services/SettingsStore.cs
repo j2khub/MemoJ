@@ -19,6 +19,9 @@ public class AppSettings
     /// <summary>v1.1: 관리 창·메뉴 테마 — "system"(Windows 앱 모드 따름) / "light" / "dark".</summary>
     public string Theme { get; set; } = "system";
 
+    /// <summary>12/09: 앱 전용 화면 배율(1.0 = 100%). Windows 배율과 별개로 MemoJ 화면만 키운다.</summary>
+    public double UiScale { get; set; } = 1.0;
+
     // 사용자가 등록한 전역 단축키(없으면 null)
     public HotkeyBinding? HkNewNote { get; set; }
     public HotkeyBinding? HkShowAll { get; set; }

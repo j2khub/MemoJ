@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
+        <!-- 앱 전용 화면 배율(UiScale) — 창 최상위 요소가 DynamicResource로 공유. 값은 시작 시 설정에서 채움 -->
+        <ScaleTransform x:Key="UiScaleTransform" ScaleX="1" ScaleY="1"/>
         <!-- v1.1 메모 ⋯ 메뉴: 둥근 카드형 + 시스템 라이트/다크 연동(색은 App 시작 시 ManagerTheme.ApplyMenu가 채움) -->
         <SolidColorBrush x:Key="MenuBg" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="MenuLine" Color="#DDDDDD"/>
@@ -12,6 +14,8 @@
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="HasDropShadow" Value="False"/>
+            <!-- 앱 전용 화면 배율: 메뉴 팝업은 창 변환을 물려받지 않아 따로 확대 -->
+            <Setter Property="LayoutTransform" Value="{DynamicResource UiScaleTransform}"/>
             <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI, Malgun Gothic"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Foreground" Value="{DynamicResource MenuFg}"/>
@@ -60,6 +64,11 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- 툴팁도 메뉴처럼 창 변환을 물려받지 않으므로 화면 배율을 직접 적용 -->
+        <Style TargetType="{x:Type ToolTip}">
+            <Setter Property="LayoutTransform" Value="{DynamicResource UiScaleTransform}"/>
         </Style>
 
         <!-- 메모 디자인과 어울리는 슬림 스크롤바 -->

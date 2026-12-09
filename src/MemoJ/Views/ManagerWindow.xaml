@@ -286,7 +286,8 @@
         </Style>
     </Window.Resources>
 
-    <Grid>
+    <!-- 앱 전용 화면 배율(UiScale): 내용 전체 확대. 창 크기는 코드가 배율을 곱해 맞춘다 -->
+    <Grid LayoutTransform="{DynamicResource UiScaleTransform}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="168"/>
             <ColumnDefinition Width="*"/>
@@ -463,6 +464,19 @@
                             <RadioButton x:Name="ThemeDark" GroupName="Theme" Tag="dark" Content="다크" Click="Theme_Click"/>
                         </StackPanel>
                         <TextBlock Text="메모 관리 창과 메모의 ⋯ 메뉴에 적용돼요. 메모 색은 메모마다 고른 색을 그대로 써요."
+                                   Style="{StaticResource Hint}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Section}">
+                    <StackPanel>
+                        <TextBlock Text="화면 배율" Style="{StaticResource SectionTitle}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="Scale100" GroupName="Scale" Tag="1" Content="100%" Margin="0,0,20,0" Click="Scale_Click"/>
+                            <RadioButton x:Name="Scale110" GroupName="Scale" Tag="1.1" Content="110%" Margin="0,0,20,0" Click="Scale_Click"/>
+                            <RadioButton x:Name="Scale125" GroupName="Scale" Tag="1.25" Content="125%" Margin="0,0,20,0" Click="Scale_Click"/>
+                            <RadioButton x:Name="Scale150" GroupName="Scale" Tag="1.5" Content="150%" Click="Scale_Click"/>
+                        </StackPanel>
+                        <TextBlock Text="Windows 화면 배율은 그대로 두고 MemoJ만 크게 보여요. 메모·관리 창·메뉴에 바로 적용돼요."
                                    Style="{StaticResource Hint}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>

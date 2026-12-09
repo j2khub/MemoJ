@@ -19,7 +19,7 @@ public class ReminderDialog : Window
     public ReminderDialog(DateTime? current, string repeat)
     {
         Title = "알림 설정";
-        Width = 340;
+        Width = 340 * UiScale.Value;   // 앱 전용 화면 배율(내용은 아래 root 변환으로 확대)
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
@@ -70,6 +70,7 @@ public class ReminderDialog : Window
         btns.Children.Add(cancel);
         root.Children.Add(btns);
 
+        root.SetResourceReference(LayoutTransformProperty, UiScale.ResourceKey);
         Content = root;
     }
 

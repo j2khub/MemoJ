@@ -49,6 +49,9 @@ public partial class ManagerWindow : Window
     {
         InitializeComponent();
         _mgr = mgr;
+        FitToScale(1.0, UiScale.Value);   // XAML 크기(100% 기준)에 화면 배율 적용
+        UiScale.Changed += OnScaleChanged;
+        Closed += (_, _) => UiScale.Changed -= OnScaleChanged;
         _settings = mgr.Settings;
         ManagerTheme.Apply(this);
         SourceInitialized += (_, _) => ManagerTheme.ApplyTitleBar(this);
@@ -198,6 +201,41 @@ public partial class ManagerWindow : Window
             bool active = isList == list;
             btn.Background = active ? on : System.Windows.Media.Brushes.Transparent;
             btn.Foreground = active ? onFg : offFg;
+        }
+    }
+
+    // ---- 앱 전용 화면 배율 — 즉시 적용 ----
+    private void Scale_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as FrameworkElement)?.Tag as string ?? "1";
+        double v = double.TryParse(tag, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 1.0;
+        if (Math.Abs(_settings.Current.UiScale - v) < 0.001) return;
+        _settings.Current.UiScale = v;
+        _settings.Save();
+        UiScale.Apply(v);   // 공유 변환 교체 → 열린 창 내용 즉시 확대, Changed로 창 크기 조정
+    }
+
+    private void OnScaleChanged(double oldScale, double newScale) => FitToScale(oldScale, newScale);
+
+    /// <summary>창 크기를 배율에 맞춘다(현재 크기를 100% 기준으로 환산 후 새 배율 적용).
+    /// 창이 놓인 모니터의 작업 영역보다 커지지 않게, 커지면서 그 모니터 밖으로 나가지 않게 한다(열기 전엔 주 모니터 기준).</summary>
+    private void FitToScale(double oldScale, double newScale)
+    {
+        const double BaseMinW = 560, BaseMinH = 440;
+        double waL, waT, waR, waB;
+        if (IsLoaded) (waL, waT, waR, waB) = StickyNoteWindow.WorkAreaOf(this);
+        else { var p = SystemParameters.WorkArea; (waL, waT, waR, waB) = (p.Left, p.Top, p.Right, p.Bottom); }
+        double waW = waR - waL, waH = waB - waT;
+        double w = Width / oldScale * newScale, h = Height / oldScale * newScale;
+        MinWidth = Math.Min(BaseMinW * newScale, waW);
+        MinHeight = Math.Min(BaseMinH * newScale, waH);
+        Width = Math.Max(MinWidth, Math.Min(w, waW));
+        Height = Math.Max(MinHeight, Math.Min(h, waH));
+        if (IsLoaded)
+        {
+            if (Left + Width > waR) Left = Math.Max(waL, waR - Width);
+            if (Top + Height > waB) Top = Math.Max(waT, waB - Height);
         }
     }
 
@@ -469,6 +507,11 @@ public partial class ManagerWindow : Window
         ThemeSystem.IsChecked = _settings.Current.Theme is not ("light" or "dark");
         ThemeLight.IsChecked = _settings.Current.Theme == "light";
         ThemeDark.IsChecked = _settings.Current.Theme == "dark";
+        double sc = UiScale.Value;
+        Scale100.IsChecked = sc < 1.05;
+        Scale110.IsChecked = sc is >= 1.05 and < 1.17;
+        Scale125.IsChecked = sc is >= 1.17 and < 1.37;
+        Scale150.IsChecked = sc >= 1.37;
         PathText.Text = AppPaths.NotesDir;
         HkNewNoteBox.Text = _settings.Current.HkNewNote?.Display ?? "(없음)";
         HkShowAllBox.Text = _settings.Current.HkShowAll?.Display ?? "(없음)";

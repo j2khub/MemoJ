@@ -8,9 +8,7 @@
 ## 저장소
 - GitHub **j2khub/MemoJ (Private)**, 브랜치 `main` — https://github.com/j2khub/MemoJ (11/19 첫 업로드)
 - 커밋 작성자는 저장소 로컬 설정(`j2khub` + noreply). 메모 데이터·빌드 산출물·로그·임시파일은 `.gitignore`로 제외
-- 문서에 회사명이 든 절대 경로를 쓰지 말 것(`%USERPROFILE%`로 표기). push는 도구 셸에서도 됨(12/09 확인 — GCM에 자격 증명 저장됨). 실패하면 터미널 탭에서
-- **역할 분담(12/09 J 결정)**: 개발은 **업무 PC(주)·개인 노트북(노트북 세션) 양쪽 모두 가능**. 노트북 세션의 기본 역할은 **프로젝트 관리**(현황 보고·커밋/changelog 규칙 검토·과제 정리)이고, 개발도 필요할 때 함. **배포·실사용 exe·실데이터 확인은 업무 PC만**
-- **두 곳 동시 개발 규칙**: 작업 시작 전 `git pull` → 다른 쪽 세션에 손댈 파일 알림 → 끝나면 J 승인 후 커밋·push(push해야 다른 쪽에 보임). 같은 파일을 양쪽에서 동시에 고치지 않음. changelog는 같은 날짜 파일에 이어 쓰기 전 pull
+- 문서에 회사명이 든 절대 경로를 쓰지 말 것(`%USERPROFILE%`로 표기)
 
 ## 빌드 / 실행
 - .NET 8 SDK 필요. `dotnet`이 PATH에 없으면 절대경로: `"C:\Program Files\dotnet\dotnet.exe"`
